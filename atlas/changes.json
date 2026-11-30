@@ -1,0 +1,20 @@
+{
+  "added": [],
+  "modified": [],
+  "removed": [],
+  "ambiguous": [],
+  "new_records": [],
+  "updated_records": [],
+  "review": [],
+  "unsupported": [],
+  "merge": [
+    {
+      "nodes": [
+        "技术fda49d1b61",
+        "技术57ce35c68f"
+      ],
+      "reason": "中英文用法接近，分别出现于方法比较和学习型模型目录；待核对两处指称的模型范围。"
+    }
+  ],
+  "unprocessed": []
+}

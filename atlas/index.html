@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-Hans"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>城市设计 · 研究图谱</title><link rel="stylesheet" href="atlas.css">
+<header><div class="mast"><svg viewBox="0 0 36 36" width="38" aria-hidden="true"><rect width="36" height="36" rx="8" fill="#14564c"/><path d="m6 15 12-7 12 7-12 7z m0 5 12 7 12-7 m-24 5 12 7 12-7" fill="none" stroke="white" stroke-width="1.6"/></svg><b>城市设计研究室</b><span>／</span> 本地知识库</div><button id="library">来源索引</button></header>
+<main><section class="intro"><div><h1>城市设计研究图谱</h1><p>沿理论、技术与空间形态浏览笔记，追溯不同研究路径的交汇处。</p></div><div id="stats"></div></section>
+<div class="tools"><label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="搜索名称、别名或编号" aria-label="搜索名称、别名或编号"></label><label>关系类型 <select id="kind"></select></label><label>核查状态 <select id="status"></select></label><button id="reset">重置视图</button></div>
+<nav class="view-switch" aria-label="浏览方式"><button id="treeView" aria-pressed="true">分类树</button><button id="nearView" aria-pressed="false">邻域图</button></nav>
+<section id="forest" aria-label="知识树"></section>
+<section id="neighborhood" class="panel" aria-label="邻域图" hidden>
+<div id="nearResults" class="relatedList" hidden></div>
+<div class="near-tools"><div><small>当前焦点</small><h2 id="focusName"></h2></div>
+<label>邻域步数 <select id="radius"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+<button id="previousFocus">上一焦点</button><button id="zoomOut" aria-label="缩小画布">−</button><output id="scale"></output><button id="zoomIn" aria-label="放大画布">＋</button><button id="homeFocus">回到焦点</button></div>
+<svg id="canvas" aria-label="可拖动的邻域图" role="group"><defs><marker id="arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8" fill="#347363"/></marker></defs><g id="world"></g></svg>
+<div class="near-legend"><span>理论</span><span>技术</span><span>空间形态</span><small>细线为分类层级，箭头为知识关系，虚线箭头为待核或失去来源。</small></div><p id="nearStatus" class="note" aria-live="polite"></p>
+</section>
+<section class="panel"><div class="bar"><div><span class="kicker">关联视图</span><h2 id="graphTitle"></h2></div><button id="pin"></button></div><div id="map"></div><div id="comparison"></div></section>
+<section class="panel" id="detail"></section></main>
+<dialog id="dialog"><div class="bar"><h2>来源索引</h2><button id="close">关闭</button></div><input id="sourceSearch" type="search" placeholder="检索原文、文件或标题路径"><div id="libraryList"></div></dialog>
+<script src="data.js"></script><script src="atlas.js"></script><script src="neighborhood.js"></script></html>

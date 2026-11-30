@@ -1,0 +1,22 @@
+# Python local environments and caches
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Transient files from the importer and SQLite
+/atlas/.import.lock
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+
+# Machine-specific settings and credentials
+.env
+.env.*
+!.env.example
+.aws/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
