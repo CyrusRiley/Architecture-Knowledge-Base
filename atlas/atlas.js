@@ -22,7 +22,7 @@ function ancestors(ids){
 const cross=r=>[...homes.get(r.start)].some(t=>!homes.get(r.end).has(t));
 const initial=N.has("S4")?"S4":nodes[0].id;
 let current=initial, pinned=null, edge=null, more=false;
-let isNear=false, inspected=null, hierarchy=null;
+let isNear=false, hierarchy=null;
 let opened=new Set(), closed=new Set();
 function options(id,values,title){$(id).innerHTML='<option value="">'+title+'</option>'+[...new Set(values)].sort().map(v=>'<option>'+esc(v)+'</option>').join("")}
 options("kind",relations.map(r=>r.kind),"全部类型");options("status",relations.map(r=>r.state),"全部状态");
@@ -32,7 +32,7 @@ const touches=(r,id)=>r.start===id||r.end===id;
 const other=(r,id)=>r.start===id?r.end:r.start;
 function showNode(id,remember=true){
   if(isNear && id!==current)changeFocus(current,remember);
-  inspected=hierarchy=null;
+  hierarchy=null;
   current=id;edge=null;more=false;closed.clear();$("search").value="";
   for(const p of ancestors([id]))if(p!==id)opened.add(p);
   for(const r of relations.filter(r=>touches(r,id)&&active(r))){
@@ -75,7 +75,7 @@ function nodeFact(c){
   return '<details class="fact-entry"><summary>'+esc(c.text)+'</summary>'+tag(c.state)+'<p class="note">'+esc(c.conditions)+' · '+esc(c.evidence)+'</p>'+refs(c)+'</details>';
 }
 function displayEdge(id){
-  hierarchy=inspected=null;
+  hierarchy=null;
   edge=relations.find(r=>r.id===id);
   render();$("detail").scrollIntoView({block:"nearest"});
 }
@@ -138,7 +138,7 @@ function render(){
   renderDetail();
 }
 function renderDetail(){
-  const id=inspected||current, n=N.get(id);
+  const id=current, n=N.get(id);
   const direct=relations.filter(r=>touches(r,id)&&active(r));
   if(hierarchy){
     $("detail").innerHTML='<small>分类层级 · '+esc(hierarchy.tree)+'</small><h2>'+esc(N.get(hierarchy.parent).name)+' › '+esc(N.get(hierarchy.child).name)+'</h2><p>上位分类 · '+esc(N.get(hierarchy.parent).name)+'</p><p>下位条目 · '+esc(N.get(hierarchy.child).name)+'</p>';return;
@@ -147,7 +147,7 @@ function renderDetail(){
     $("detail").innerHTML='<div class="split"><div><div class="kicker">关系详情</div><h2>'+esc(edge.kind)+'</h2>'+tag(edge.state)+'<p>'+esc(edge.reason)+'</p><p class="note">'+esc(N.get(edge.start).name)+" → "+esc(N.get(edge.end).name)+'</p></div><div><h3>原文依据</h3>'+refs(edge,true)+'</div></div>';return;
   }
   const facts=claims.filter(c=>c.nodes.includes(id));
-  $("detail").innerHTML='<div class="split"><div><div class="kicker">节点详情 · '+esc(n.type)+'</div><h2>'+esc(n.name)+'</h2><p>'+esc(n.definition)+'</p><p class="note">'+esc([n.id,...n.aliases].join(" · "))+'</p>'+tag(n.state)+(isNear && id!==current?btn('data-node',id,'以此为中心'):'')+'<h3>相关方法与研究问题</h3><div class="relatedList">'+(direct.filter(r=>["研究问题","技术或方法"].includes(N.get(other(r,id)).type)).map(r=>btn("data-node",other(r,id),N.get(other(r,id)).name)).join("")||"暂无已整理条目")+'</div><h3>节点来源</h3>'+refs(n)+'</div><div><h3>知识主张（'+facts.length+'）</h3>'+(facts.map(nodeFact).join("")||'<p class="empty">尚未整理相关主张。</p>')+'</div></div>';
+  $("detail").innerHTML='<div class="split"><div><div class="kicker">节点详情 · '+esc(n.type)+'</div><h2>'+esc(n.name)+'</h2><p>'+esc(n.definition)+'</p><p class="note">'+esc([n.id,...n.aliases].join(" · "))+'</p>'+tag(n.state)+'<h3>相关方法与研究问题</h3><div class="relatedList">'+(direct.filter(r=>["研究问题","技术或方法"].includes(N.get(other(r,id)).type)).map(r=>btn("data-node",other(r,id),N.get(other(r,id)).name)).join("")||"暂无已整理条目")+'</div><h3>节点来源</h3>'+refs(n)+'</div><div><h3>知识主张（'+facts.length+'）</h3>'+(facts.map(nodeFact).join("")||'<p class="empty">尚未整理相关主张。</p>')+'</div></div>';
 }
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
@@ -158,9 +158,9 @@ document.addEventListener("click",e=>{
   if(b.dataset.unpin){pinned=null;render()}
 });
 $("search").oninput=()=>{closed.clear();render()};
-for(const id of ["kind","status"])$(id).onchange=()=>{edge=inspected=hierarchy=null;more=false;render()};
+for(const id of ["kind","status"])$(id).onchange=()=>{edge=hierarchy=null;more=false;render()};
 $("pin").onclick=()=>{pinned=pinned===current?null:current;render()};
-$("reset").onclick=()=>{resetNeighborhood();current=initial;pinned=edge=inspected=hierarchy=null;more=false;opened.clear();closed.clear();for(const id of ["kind","status","search"])$(id).value="";render()};
+$("reset").onclick=()=>{resetNeighborhood();current=initial;pinned=edge=hierarchy=null;more=false;opened.clear();closed.clear();for(const id of ["kind","status","search"])$(id).value="";render()};
 function library(){
   const q=$("sourceSearch").value.toLowerCase(), found=sources.filter(s=>(s.file+s.path.join("/")+s.text+s.id).toLowerCase().includes(q));
   $("libraryList").innerHTML='<p class="note">'+found.length+' 段 · 显示前 80 段，可按段落锚点精确定位。</p>'+found.slice(0,80).map(s=>refs({basis:{[s.id]:1}})).join("");

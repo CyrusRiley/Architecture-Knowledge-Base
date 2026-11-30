@@ -15,7 +15,7 @@
 #canvas:active{cursor:grabbing}#canvas [role=button]{cursor:pointer}#canvas text{text-anchor:middle;user-select:none}
 .diagram-node rect{fill:var(--wash);stroke:var(--accent)}.diagram-node text{fill:var(--accent);font-size:15px;font-weight:600}.diagram-node .node-meta{font-size:12px;font-weight:400}
 .diagram-node.root rect{fill:var(--accent);stroke-width:3}.diagram-node.root text{fill:white}
-.diagram-node:hover rect,.diagram-node:focus rect,.diagram-node.inspected rect{stroke-width:3}
+.diagram-node:hover rect,.diagram-node:focus rect{stroke-width:3}
 .diagram-edge path,.more-path{fill:none}.diagram-edge .stroke{pointer-events:none}
 .diagram-edge .edge-hit{stroke:transparent;stroke-width:14;pointer-events:stroke}
 .diagram-edge.level .stroke,.more-path{stroke:#91a498;stroke-width:1.3}

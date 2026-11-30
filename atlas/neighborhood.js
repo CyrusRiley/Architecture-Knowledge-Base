@@ -89,7 +89,7 @@ function svgNode(p,distance){
   const letters=[...n.name], label=letters.length>11?letters.slice(0,10).join("")+"…":n.name;
   const count=claimCounts.get(n.id)||0;
   const meta=(distance===0?"焦点":distance+" 步")+(n.type==="研究问题"?" · 研究问题":"")+(count?" · "+count+" 条主张":"");
-  return '<g role="button" tabindex="0" class="diagram-node '+(distance===0?'root':'')+(inspected===p.id?' inspected':'')+'" style="--accent:'+color[0]+';--wash:'+color[1]+'" transform="translate('+p.x+' '+p.y+')" data-inspect="'+esc(p.id)+'" data-distance="'+distance+'" aria-label="'+esc(n.name+" · "+meta)+'"><title>'+esc(n.name+" · "+n.id)+'</title><rect x="-84" y="-25" width="168" height="50" rx="8"/><text y="-2">'+esc(label)+'</text><text class="node-meta" y="16">'+esc(meta)+'</text></g>';
+  return '<g role="button" tabindex="0" class="diagram-node '+(distance===0?'root':'')+'" style="--accent:'+color[0]+';--wash:'+color[1]+'" transform="translate('+p.x+' '+p.y+')" data-inspect="'+esc(p.id)+'" data-distance="'+distance+'" aria-label="'+esc(n.name+" · "+meta)+'"><title>'+esc(n.name+" · "+n.id)+'</title><rect x="-84" y="-25" width="168" height="50" rx="8"/><text y="-2">'+esc(label)+'</text><text class="node-meta" y="16">'+esc(meta)+'</text></g>';
 }
 function drawNeighborhood(){
   const q=$("search").value.trim(), results=$("nearResults");
@@ -125,7 +125,7 @@ function resetNeighborhood(){
   focusHistory.length=0;expandedBranches.clear();$("radius").value="2";homeCamera();
 }
 function switchView(value){
-  isNear=value;inspected=edge=hierarchy=null;
+  isNear=value;edge=hierarchy=null;
   $("forest").hidden=value;$("neighborhood").hidden=!value;
   if(value)homeCamera();
   $("treeView").setAttribute("aria-pressed",String(!value));$("nearView").setAttribute("aria-pressed",String(value));
@@ -133,7 +133,7 @@ function switchView(value){
 }
 $("treeView").onclick=()=>switchView(false);
 $("nearView").onclick=()=>switchView(true);
-$("radius").onchange=()=>{inspected=edge=hierarchy=null;render()};
+$("radius").onchange=()=>{edge=hierarchy=null;render()};
 $("previousFocus").onclick=()=>{
   const prev=focusHistory.pop();if(!prev)return;
   showNode(prev,false);
@@ -164,9 +164,10 @@ function inspectDiagram(target){
   if(item.dataset.nearEdge){
     const e=edgeIndex.get(item.dataset.nearEdge);
     if(e.relation){displayEdge(e.id);return}
-    hierarchy=e.link;edge=inspected=null;
+    hierarchy=e.link;edge=null;
   }else{
-    inspected=item.dataset.inspect;edge=hierarchy=null;
+    showNode(item.dataset.inspect);
+    return;
   }
   render();$("detail").scrollIntoView({block:"nearest"});
 }

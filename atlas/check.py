@@ -67,9 +67,8 @@ try{
     query("建筑群之间");choose("S4.4");change("radius","1");
     const first=audit("S4.4",1);change("radius","2");const second=audit("S4.4",2);
     check(second>first,"two-step growth");
-    svgClick(document.querySelector('[data-inspect="publicness"]'));
-    check(current==="S4.4"&&detail.innerText.includes("以此为中心")&&detail.querySelector(".fact-entry"),"inspect node and claims");
-    click('#detail [data-node="publicness"]');check(current==="publicness"&&radius.value==="2","recenter");
+    svgClick(document.querySelector('[data-inspect="publicness"] text'));
+    check(current==="publicness"&&focusName.textContent==="空间公共性"&&detail.querySelector(".fact-entry")&&radius.value==="2","single click changes focus and shows claims");
     previousFocus.click();check(current==="S4.4","back");
     svgClick(drawnEdge(links.find(l=>l.parent==="S4"&&l.child==="S4.4").id));
     check(detail.innerText.includes("上位分类")&&detail.innerText.includes("组团之间的组织"),"hierarchy inspection");
