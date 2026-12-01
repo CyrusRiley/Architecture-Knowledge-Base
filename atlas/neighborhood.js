@@ -1,4 +1,4 @@
-﻿"use strict";
+"use strict";
 
 const domains=["理论领域","技术领域","空间对象"];
 const domain=id=>trees.indexOf([...homes.get(id)][0]);
@@ -14,9 +14,10 @@ const factsByNode=new Map(nodes.map(n=>[n.id,0]));
 for(const e of nearEdges){adj.get(e.a).push(e);adj.get(e.b).push(e)}
 for(const c of claims)for(const id of c.nodes)factsByNode.set(id,factsByNode.get(id)+1);
 const expanded=new Set(), past=[], future=[];
+const branchModes=new Map();
 let scene, pendingView="focus", zoom=1, panX=0, panY=0;
 const canvas=$("canvas"), world=$("world"), card=$("hoverCard");
-const W=176,H=52,COL=246,ROW=70;
+const W=176,H=52,COL=294,ROW=64;
 
 function setPreset(name){depthInputs.forEach((k,i)=>$(k).value=presets[name][i])}
 setPreset("综合探索");
@@ -64,7 +65,78 @@ function computeNeighborhood(root){
     groups.get(key).ids.push(p.id);
     if(expanded.has(key))visible.add(p.id);
   }
-  return {visible,groups,steps,total:candidates.size};
+  return pruneBranches(root,candidates,visible,groups,steps);
+}
+
+// Classify each candidate once, including children outside the initial budget.
+// A multi-parent child follows its deepest catalogue parent for branch controls.
+function pruneBranches(root,candidates,base,groups,steps){
+  const parent=new Map(),depth=new Map(),kids=new Map();
+  function level(id){
+    if(depth.has(id))return depth.get(id);
+    let d=0;
+    for(const e of adj.get(id)){
+      if(!e.link||e.b!==id||!candidates.has(e.a))continue;
+      const next=level(e.a)+1;
+      if(next>d){d=next;parent.set(id,e.a)}
+    }
+    depth.set(id,d);return d;
+  }
+  for(const id of candidates.keys())level(id);
+  for(const [id,p] of parent){
+    if(!kids.has(p))kids.set(p,[]);
+    kids.get(p).push(id);
+  }
+  const protectedPath=new Set();
+  for(let p=root;p!=null;p=parent.get(p))protectedPath.add(p);
+  // A manually opened relationship entry may also be a classification child.
+  // Keep it accessible even if the automatic column allowance is exhausted.
+  const requested=new Set();
+  for(const [key,g] of groups)if(expanded.has(key))for(const id of g.ids)requested.add(id);
+  const columnLoad=new Map(),weight=new Map();
+  function footprint(id){
+    if(weight.has(id))return weight.get(id);
+    const sum=(kids.get(id)||[]).filter(k=>base.has(k)).reduce((n,k)=>n+footprint(k),0);
+    const size=Math.max(1,sum);weight.set(id,size);return size;
+  }
+  for(const id of candidates.keys())if(!weight.has(id))footprint(id);
+  const column=id=>domain(id)+"/"+depth.get(id);
+  for(const id of base){
+    const col=column(id);
+    columnLoad.set(col,(columnLoad.get(col)||0)+weight.get(id));
+  }
+  const visible=new Set(),states=new Map();
+  function visit(id,blocked,forced){
+    const show=protectedPath.has(id)||requested.has(id)||!blocked&&(base.has(id)||forced);
+    if(show)visible.add(id);
+    const children=kids.get(id)||[],mode=branchModes.get(id)||(forced?"all":"partial");
+    const demand=children.filter(k=>base.has(k)).reduce((n,k)=>n+weight.get(k),0);
+    const total=columnLoad.get(domain(id)+"/"+(depth.get(id)+1))||1;
+    // Share a vertical budget among branches using the same domain and depth.
+    const quota=Math.min(6,Math.max(2,Math.round(10*demand/total)));
+    let used=0;
+    for(const child of children){
+      const partial=base.has(child)&&used<quota;
+      if(partial)used+=Math.min(3,weight.get(child));
+      const hide=show&&(mode==="closed"||mode==="partial"&&!partial);
+      visit(child,(blocked&&!protectedPath.has(id))||hide,show&&mode==="all");
+    }
+    if(show&&children.some(k=>!protectedPath.has(k))){
+      const hidden=children.filter(k=>!visible.has(k));
+      states.set(id,{mode,hidden,total:children.length});
+    }
+  }
+  for(const id of candidates.keys())if(!parent.has(id))visit(id,false,false);
+  // Budget badges for knowledge and upper-classification paths are independent.
+  for(const [key,g] of groups){
+    if(!expanded.has(key))g.ids=g.ids.filter(id=>!visible.has(id));
+    if(!g.ids.length||!visible.has(g.owner)||g.role==="下位概念")groups.delete(key);
+  }
+  for(const [owner,s] of states)if(s.mode!=="closed"&&s.hidden.length){
+    const key=JSON.stringify([owner,"下位概念"]);
+    groups.set(key,{key,owner,role:"下位概念",ids:s.hidden,branch:true});
+  }
+  return {visible,groups,states,steps,total:candidates.size};
 }
 
 // Choose the deepest visible parent, using catalogue order to break ties.
@@ -93,10 +165,14 @@ function branchLayout(model){
   // and their parent's center bisects the first and last child centers.
   function subtree(id,col,items,top){
     const kids=childrenById.get(id);let bottom=top;
-    for(const child of kids)bottom=subtree(child,col+1,items,bottom)+8;
+    for(const child of kids){
+      const gap=childrenById.get(child).length?17:3;
+      if(bottom>top)bottom+=gap;
+      bottom=subtree(child,col+1,items,bottom);
+    }
     const y=kids.length?(items.get(kids[0]).y+items.get(kids.at(-1)).y)/2:top+ROW/2;
     items.set(id,{id,x:col*COL,y});
-    return kids.length?bottom-8:top+ROW;
+    return kids.length?bottom:top+ROW;
   }
   const fragments=roots.map(root=>{
     const items=new Map(),height=subtree(root,0,items,0);
@@ -143,35 +219,107 @@ function branchLayout(model){
     for(const p of f.items.values())points.set(p.id,{...p,tree:f.tree,x:p.x+best.x,y:p.y+best.top});
   }
   const coords=[...points.values()];
+  // Widen busy inter-column gutters after packing so all domains stay aligned.
+  const columns=[...new Set(coords.map(p=>p.x))].sort((a,b)=>a-b);
+  const xs=new Map([[columns[0],columns[0]]]);
+  const drawnEdges=nearEdges.filter(e=>visible.has(e.a)&&visible.has(e.b)&&(!e.relation||Number($("hops").value)&&active(e.relation)));
+  for(let i=1;i<columns.length;i++){
+    const prev=columns[i-1],next=columns[i];
+    let traffic=0;
+    for(const e of drawnEdges){
+      const a=points.get(e.a),b=points.get(e.b);
+      if(Math.min(a.x,b.x)<=prev&&Math.max(a.x,b.x)>=next)traffic+=a.tree===b.tree?1:3;
+    }
+    xs.set(next,xs.get(prev)+next-prev+Math.min(74,traffic*3));
+  }
+  for(const p of coords)p.x=xs.get(p.x);
   const left=Math.min(...coords.map(p=>p.x))-W/2-48,right=Math.max(...coords.map(p=>p.x))+W/2+48;
   let top=0;
   const bands=trees.map((_,tree)=>{
     const height=Math.max(0,...occupied[tree].map(r=>r.bottom))+46;
     const band={tree,left,right,top,bottom:top+height,height};
     for(const p of coords)if(p.tree===tree)p.y+=top+37;
-    top+=height+26;
+    top+=height+48;
     return band;
   });
   return {points,primary,bands,badges,bounds:{left,right,top:0,bottom:bands.at(-1).bottom}};
 }
 
-function edgeGeometry(e,layout,lane){
-  const a=layout.points.get(e.a),b=layout.points.get(e.b);
-  const direction=b.x>=a.x?1:-1;
-  const x1=a.x+direction*W/2,x2=b.x-direction*W/2;
-  if(e.link&&layout.primary.has(e.id)){
-    const trunk=(x1+x2)/2;
-    return {d:'M '+x1+' '+a.y+' H '+trunk+' V '+b.y+' H '+x2,x:trunk,y:b.y};
+function edgePorts(edges,layout){
+  const buckets=new Map(),ports=new Map();
+  for(const e of edges)for(const end of ["a","b"]){
+    const p=layout.points.get(e[end]),q=layout.points.get(e[end==="a"?"b":"a"]);
+    const vertical=!e.link&&p.tree!==q.tree&&Math.abs(q.x-p.x)<Math.abs(q.y-p.y)*.85;
+    const side=vertical?(q.y>p.y?"bottom":"top"):e.link?(end==="a"?"right":"left"):(q.x>=p.x?"right":"left");
+    const key=JSON.stringify([p.id,side]);
+    if(!buckets.has(key))buckets.set(key,[]);
+    buckets.get(key).push({e,end,p,side,vertical,sort:vertical?q.x:q.y});
   }
-  // Vertical runs use gutters between fixed-width columns. Long horizontal
-  // runs use the free strip at the edge of a domain.
-  const offset=13+lane%5*4, sameColumn=a.x===b.x;
-  const end=sameColumn?b.x+W/2:x2;
-  const out=x1+direction*offset, into=sameColumn?out:end-direction*offset;
-  const band=layout.bands[a.tree];
-  const bridge=a.tree<=b.tree?band.bottom+5+lane%4*4:band.top-5-lane%4*4;
-  if(sameColumn)return {d:'M '+x1+' '+a.y+' H '+out+' V '+b.y+' H '+end,x:out,y:(a.y+b.y)/2};
-  return {d:'M '+x1+' '+a.y+' H '+out+' V '+bridge+' H '+into+' V '+b.y+' H '+end,x:(out+into)/2,y:bridge};
+  for(const batch of buckets.values()){
+    batch.sort((a,b)=>a.sort-b.sort||a.e.id.localeCompare(b.e.id));
+    batch.forEach(({e,end,p,side,vertical},i)=>{
+      const spread=(i-(batch.length-1)/2)*Math.min(7,(vertical?W-36:H-12)/batch.length);
+      const dx=side==="right"?1:side==="left"?-1:0,dy=side==="bottom"?1:side==="top"?-1:0;
+      if(!ports.has(e.id))ports.set(e.id,{});
+      ports.get(e.id)[end]={x:p.x+dx*W/2+(vertical?spread:0),y:p.y+dy*H/2+(vertical?0:spread),dx,dy};
+    });
+  }
+  return ports;
+}
+const offsetPoint=(p,d)=>({x:p.x+p.dx*d,y:p.y+p.dy*d});
+function curvePath(segments){
+  const point=p=>p.x+" "+p.y;
+  return "M "+point(segments[0][0])+segments.map(s=>" C "+s.slice(1).map(point).join(" ")).join("");
+}
+// Round routing waypoints with tangent-continuous cubic segments.
+function roundedRoute(points){
+  points=points.filter((p,i)=>i===0||p.x!==points[i-1].x||p.y!==points[i-1].y);
+  const segments=[];let last=points[0];
+  function toward(a,b,ratio){return {x:a.x+(b.x-a.x)*ratio,y:a.y+(b.y-a.y)*ratio}}
+  const line=end=>segments.push([last,toward(last,end,1/3),toward(last,end,2/3),end]);
+  for(let i=1;i<points.length-1;i++){
+    const p=points[i],prev=points[i-1],next=points[i+1];
+    const inset=q=>toward(p,q,Math.min(.48,40/(Math.hypot(p.x-q.x,p.y-q.y)||1)));
+    const enter=inset(prev),leave=inset(next);
+    line(enter);segments.push([enter,toward(enter,p,2/3),toward(leave,p,2/3),leave]);last=leave;
+  }
+  line(points.at(-1));return segments;
+}
+function edgeGeometry(e,layout,lane){
+  const {a,b}=layout.ports.get(e.id),from=layout.points.get(e.a),to=layout.points.get(e.b);
+  const length=Math.hypot(a.x-b.x,a.y-b.y);
+  const reach=Math.min(170,Math.max(34,length*.44));
+  const direct=[[a,offsetPoint(a,reach),offsetPoint(b,reach),b]];
+  const obstacles=[...layout.points.values()].filter(p=>p!==from&&p!==to);
+  function crossings(route){
+    const hits=new Set();
+    for(const [p,c,d,q] of route){
+      const steps=Math.max(6,Math.ceil(Math.hypot(q.x-p.x,q.y-p.y)/20));
+      for(let i=1;i<steps;i++){
+        const t=i/steps,u=1-t;
+        const x=u**3*p.x+3*u*u*t*c.x+3*u*t*t*d.x+t**3*q.x;
+        const y=u**3*p.y+3*u*u*t*c.y+3*u*t*t*d.y+t**3*q.y;
+        for(const o of obstacles)if(Math.abs(o.x-x)<W/2+4&&Math.abs(o.y-y)<H/2+4)hits.add(o.id);
+      }
+    }
+    return hits.size;
+  }
+  let best=direct,hits=crossings(direct);
+  if(hits||from.tree!==to.tree){
+    const band=layout.bands[from.tree],gap=12+lane%5*5;
+    const outward=offsetPoint(a,24),inward=offsetPoint(b,24);
+    for(const y of (from.tree<=to.tree?[band.bottom+gap,band.top-gap]:[band.top-gap,band.bottom+gap])){
+      const exitX=a.dx?outward.x:from.x+(to.x>=from.x?1:-1)*(W/2+gap);
+      const entryX=b.dx?inward.x:to.x+(from.x>=to.x?1:-1)*(W/2+gap);
+      const route=roundedRoute([a,outward,{x:exitX,y:outward.y},{x:exitX,y},{x:entryX,y},{x:entryX,y:inward.y},inward,b]);
+      const score=crossings(route);
+      if(score<hits||(score===hits&&from.tree!==to.tree&&Math.abs(a.x-b.x)>COL/2)){
+        best=route;hits=score;if(!hits)break;
+      }
+    }
+  }
+  const label=best[Math.floor(best.length/2)];
+  return {d:curvePath(best),x:(label[0].x+label[3].x)/2,y:(label[0].y+label[3].y)/2};
 }
 function svgEdge(e,i,layout){
   const g=edgeGeometry(e,layout,i),r=e.relation;
@@ -216,13 +364,28 @@ function drawNeighborhood(){
   if(q){const hits=matchingNodes(q);results.innerHTML='<small>全库搜索 · '+hits.length+' 项</small> '+hits.map(n=>btn("data-node",n.id,n.name)).join("")}
   const model=computeNeighborhood(current);scene=branchLayout(model);
   const edges=nearEdges.filter(e=>model.visible.has(e.a)&&model.visible.has(e.b)&&(!e.relation||Number($("hops").value)>0&&active(e.relation)));
+  scene.ports=edgePorts(edges,scene);
   const bands=scene.bands.map(b=>'<g class="zone" data-zone="'+b.tree+'"><rect x="'+b.left+'" y="'+b.top+'" width="'+(b.right-b.left)+'" height="'+b.height+'" rx="14" fill="'+colors[b.tree][1]+'"/><text class="band-label" x="'+(b.left+15)+'" y="'+(b.top+22)+'" fill="'+colors[b.tree][0]+'">'+domains[b.tree]+'</text></g>');
   const badges=scene.badges.map(key=>{
     const g=model.groups.get(key),p=scene.points.get(key),owner=scene.points.get(g.owner),open=expanded.has(key);
     const label=(open?"− 收起 ":"＋ 其他 ")+g.ids.length+" 项"+g.role;
-    return '<path class="more-path" d="M '+(owner.x+W/2)+' '+owner.y+' H '+(p.x-COL/2)+' V '+p.y+' H '+(p.x-W/2)+'"/><g role="button" tabindex="0" class="more-nodes" aria-expanded="'+open+'" data-expand="'+esc(key)+'" transform="translate('+p.x+' '+p.y+')"><rect x="-88" y="-17" width="176" height="34" rx="16"/><text y="5">'+esc(label)+'</text></g>';
+    const start={x:owner.x+W/2,y:owner.y},end={x:p.x-W/2,y:p.y},mid=(start.x+end.x)/2;
+    const d=curvePath([[start,{x:mid,y:start.y},{x:mid,y:end.y},end]]);
+    return '<path class="more-path" d="'+d+'"/><g role="button" tabindex="0" class="more-nodes" aria-expanded="'+open+'" data-expand="'+esc(key)+'" transform="translate('+p.x+' '+p.y+')"><rect x="-88" y="-17" width="176" height="34" rx="16"/><text y="5">'+esc(label)+'</text></g>';
   });
-  world.innerHTML=bands.join("")+edges.map((e,i)=>svgEdge(e,i,scene)).join("")+badges.join("")+[...model.visible].map(id=>svgNode(scene.points.get(id),model)).join("");
+  const toggles=[];
+  for(const [id,state] of model.states){
+    const p=scene.points.get(id);
+    function control(x,mode,icon,label){
+      const title=N.get(id).name+" · "+label;
+      return '<g class="branch-control" role="button" tabindex="0" data-branch="'+esc(id)+'" data-mode="'+mode+'" aria-label="'+esc(title)+'" transform="translate('+x+' '+(p.y+20)+')"><title>'+esc(title)+'</title><rect x="-11" y="-10" width="22" height="20" rx="5"/><text y="5">'+icon+'</text></g>';
+    }
+    const closed=state.mode==="closed";
+    toggles.push(control(p.x+W/2-4,closed?"partial":"closed",closed?"＋":"−",closed?"恢复部分展开":"收起子树"));
+    toggles.push(state.mode==="all"?control(p.x+W/2+20,"partial","◐","恢复部分展开"):control(p.x+W/2+20,"all","»","全部展开"));
+  }
+  scene.groups=model.groups;
+  world.innerHTML=bands.join("")+edges.map((e,i)=>svgEdge(e,i,scene)).join("")+badges.join("")+[...model.visible].map(id=>svgNode(scene.points.get(id),model)).join("")+toggles.join("");
   placeLabels();
   if(selectedNear&&!model.visible.has(selectedNear))selectedNear=null;
   $("focusName").textContent=N.get(current).name;
@@ -257,16 +420,16 @@ function frame(mode){
   if(!scene||!canvas.clientWidth)return;
   const b=scene.bounds,f=scene.points.get(current);
   const fit=Math.min((canvas.clientWidth-24)/(b.right-b.left),(canvas.clientHeight-20)/(b.bottom-b.top),1.2);
-  zoom=mode==="all"?fit:Math.max(.52,fit);
+  zoom=mode==="all"?fit:Math.max(.84,fit);
   const x=mode==="all"?(b.left+b.right)/2:f.x,y=mode==="all"?(b.top+b.bottom)/2:f.y;
   panX=-x*zoom;panY=-y*zoom;camera();
 }
 function changeFocus(previous,remember){
   if(remember){past.push(previous);future.length=0}
-  expanded.clear();pendingView="focus";clearHover(true);
+  expanded.clear();branchModes.clear();pendingView="focus";clearHover(true);
 }
 function resetNeighborhood(){
-  past.length=future.length=0;selectedNear=null;expanded.clear();setPreset("综合探索");$("budget").value=35;pendingView="focus";clearHover(true);
+  past.length=future.length=0;selectedNear=null;expanded.clear();branchModes.clear();setPreset("综合探索");$("budget").value=35;pendingView="focus";clearHover(true);
 }
 function switchView(value){
   isNear=value;selectedNear=edge=hierarchy=null;clearHover(true);
@@ -275,7 +438,7 @@ function switchView(value){
   pendingView="focus";render();
 }
 $("nearView").onclick=()=>switchView(true);$("treeView").onclick=()=>switchView(false);
-function parametersChanged(){expanded.clear();selectedNear=edge=hierarchy=null;pendingView="focus";render()}
+function parametersChanged(){expanded.clear();branchModes.clear();selectedNear=edge=hierarchy=null;pendingView="focus";render()}
 for(const key of depthInputs)$(key).onchange=parametersChanged;
 $("budget").oninput=parametersChanged;
 $("presets").onclick=e=>{if(e.target.dataset.preset){setPreset(e.target.dataset.preset);parametersChanged()}};
@@ -343,12 +506,14 @@ canvas.onpointermove=e=>{
 canvas.onlostpointercapture=()=>{drag=null};
 function activate(target){
   clearHover(true);
-  const item=target.closest("[data-inspect],[data-expand],[data-near-edge]");
+  const item=target.closest("[data-inspect],[data-expand],[data-near-edge],[data-branch]");
   if(!item){if(!wasDragged)selectNode(null);return}
   if(item.dataset.inspect){selectNode(item.dataset.inspect);return}
-  if(item.dataset.expand){
-    const key=item.dataset.expand,old=scene.points.get(current);
-    if(expanded.has(key))expanded.delete(key);else expanded.add(key);
+  if(item.dataset.expand||item.dataset.branch){
+    const key=item.dataset.expand,old=scene.points.get(current),group=scene.groups.get(key);
+    if(item.dataset.branch)branchModes.set(item.dataset.branch,item.dataset.mode);
+    else if(group.branch)branchModes.set(group.owner,"all");
+    else if(expanded.has(key))expanded.delete(key);else expanded.add(key);
     render();const next=scene.points.get(current);
     panX+=(old.x-next.x)*zoom;panY+=(old.y-next.y)*zoom;camera();return;
   }

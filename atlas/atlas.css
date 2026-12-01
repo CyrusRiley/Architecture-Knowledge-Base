@@ -56,3 +56,4 @@
 #hoverCard{position:absolute;z-index:2;max-height:94%;overflow:auto;width:min(300px,94%);padding:12px 14px;border:1px solid #b9c9be;border-left:4px solid var(--accent);border-radius:8px;background:white;box-shadow:0 5px 20px #254d3426;overflow-wrap:anywhere;opacity:0;transform:scale(.96);transition:opacity .17s,transform .17s;pointer-events:none}
 #hoverCard.shown{opacity:1;transform:scale(1);pointer-events:auto}#hoverCard h3{font-size:17px;margin:3px 0}#hoverCard p{font-size:14px;margin:6px 0}
 .near-legend{padding-bottom:12px}@media(prefers-reduced-motion:reduce){#hoverCard{transition:none}}
+.branch-control rect{fill:#fff;stroke:#84998b}.branch-control text{font-size:15px;fill:#33594a;font-weight:650}.branch-control:hover rect,.branch-control:focus rect{fill:#dfede4;stroke:#275a44;stroke-width:2}
