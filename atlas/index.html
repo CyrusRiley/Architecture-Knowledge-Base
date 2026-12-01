@@ -7,12 +7,14 @@
 <section id="forest" aria-label="知识树"></section>
 <section id="neighborhood" class="panel" aria-label="邻域图" hidden>
 <div id="nearResults" class="relatedList" hidden></div>
-<div class="near-tools"><div><small>当前焦点</small><h2 id="focusName"></h2></div>
-<label>邻域步数 <select id="radius"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
-<button id="previousFocus">上一焦点</button><button id="zoomOut" aria-label="缩小画布">−</button><output id="scale"></output><button id="zoomIn" aria-label="放大画布">＋</button><button id="homeFocus">回到焦点</button></div>
-<svg id="canvas" aria-label="可拖动的邻域图" role="group"><defs><marker id="arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8" fill="#347363"/></marker></defs><g id="world"></g></svg>
-<div class="near-legend"><span>理论</span><span>技术</span><span>空间形态</span><small>每组从左到右读：上位分类 → 同层条目 → 下位条目。细线连接上下级；带箭头的线表示知识关系，虚线箭头表示待核或失去来源。</small></div><p id="nearStatus" class="note" aria-live="polite"></p>
-</section>
+<div class="near-tools"><div class="near-heading"><h2 id="focusName"></h2><small id="nearStatus" aria-live="polite"></small></div>
+<div id="presets" aria-label="探索预设"><button data-preset="分类学习">分类学习</button><button data-preset="综合探索">综合探索</button><button data-preset="交叉探索">交叉探索</button></div>
+<label>上位 <select id="up"></select></label><label>下位 <select id="down"></select></label><label>关联 <select id="hops"></select></label>
+<label>目标 <input type="range" id="budget" min="10" max="100" value="35"><output id="budgetValue">35</output></label></div>
+<div class="near-actions"><button id="previousFocus" aria-label="后退到上一焦点">后退</button><button id="nextFocus">前进</button><button id="homeFocus">回到焦点</button><button id="fitGraph">适应全图</button>
+<button id="zoomOut" aria-label="缩小画布">−</button><output id="scale"></output><button id="zoomIn" aria-label="放大画布">＋</button><button id="defaultNear">恢复默认</button><button id="pinNear">固定节点</button><button id="pinnedJump" hidden></button></div>
+<div id="plot"><svg id="canvas" aria-label="可拖动的邻域图" role="group"><defs><marker id="arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8" fill="#347363"/></marker></defs><g id="world"></g></svg>
+<aside id="hoverCard" aria-hidden="true"></aside></div><div class="near-legend"><span>理论领域</span><span>技术领域</span><span>空间对象</span><small>实线为分类，虚线为知识关联，点线为待核关系。单击查看详情，双击切换焦点。</small></div></section>
 <section class="panel"><div class="bar"><div><span class="kicker">关联视图</span><h2 id="graphTitle"></h2></div><button id="pin"></button></div><div id="map"></div><div id="comparison"></div></section>
 <section class="panel" id="detail"></section></main>
 <dialog id="dialog"><div class="bar"><h2>来源索引</h2><button id="close">关闭</button></div><input id="sourceSearch" type="search" placeholder="检索原文、文件或标题路径"><div id="libraryList"></div></dialog>

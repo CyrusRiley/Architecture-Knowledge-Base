@@ -28,3 +28,31 @@
 @media(max-width:700px){.near-tools>div{width:100%}.near-tools{gap:6px}.near-tools button{padding:5px 7px}}
 #canvas .band-label{text-anchor:start;font-size:14px;font-weight:600;letter-spacing:.08em}
 .diagram-edge.secondary:not(:hover):not(:focus) .stroke{opacity:.42}.diagram-edge.secondary:not(:hover):not(:focus) text{opacity:0;pointer-events:none}
+
+/* Neighborhood toolbar and the three catalogue regions */
+.near-tools{gap:7px 12px;padding:11px 15px 6px}.near-tools .near-heading{margin-right:auto}
+.near-heading h2{line-height:1.25;font-size:18px}.near-tools label{display:inline-flex;gap:3px;align-items:center}
+.near-tools select,.near-actions button,#presets button{font-size:14px;padding:4px 8px}
+.near-tools #presets{display:flex;margin:0;gap:2px;background:#edf2ee;padding:3px;border-radius:6px}
+#presets button{border:0;background:transparent}#presets [aria-pressed=true]{background:#245c4e;color:white}
+#budget{width:85px;padding:0;accent-color:#245c4e}#budgetValue{min-width:20px}
+.near-actions{display:flex;gap:5px;align-items:center;flex-wrap:wrap;padding:4px 15px 10px}
+.near-actions button:disabled{color:#819087;cursor:default}#pinNear{margin-left:auto}
+#plot{position:relative}.zone rect{fill-opacity:.74}.zone text{font-weight:650;letter-spacing:.08em}
+.diagram-node.classification rect{fill:white}.diagram-node.first-relation rect{stroke-width:2}
+.diagram-node.remote-relation rect{fill:white;stroke-dasharray:4 2}.diagram-node.remote-relation text{font-weight:450}
+.diagram-node.chosen rect{stroke:#182f27;stroke-width:3}.diagram-node.neighbor rect{stroke-width:2.3}
+.diagram-node.fixed rect{stroke-dasharray:7 2}.diagram-node.chosen .node-name{text-decoration:underline}
+.diagram-edge.knowledge.within .stroke{stroke:#668377;stroke-dasharray:4 4}
+.diagram-edge.knowledge.across .stroke{stroke:#27675c;stroke-dasharray:8 4}
+.diagram-edge.knowledge.uncertain .stroke{stroke-dasharray:1 4;stroke-linecap:round}
+.diagram-edge.level.auxiliary .stroke{stroke:#a4b1a8;stroke-width:1}
+.diagram-edge.highlight .stroke{stroke:#974d16;stroke-width:3.5;opacity:1!important}
+.diagram-edge.secondary.highlight text{opacity:1!important}
+#canvas[data-lod=mid] .node-meta,#canvas[data-lod=far] .node-meta,#canvas[data-lod=far] .diagram-node:not(.root):not(.chosen) .node-name,#canvas[data-lod=far] .diagram-edge:not(.highlight):not(:hover):not(:focus) text{display:none}
+#canvas:not([data-lod=near]) .node-name{transform:translateY(6px)}
+#canvas[data-lod=far] .diagram-edge.secondary:not(.highlight){opacity:.28}
+#canvas[data-lod=far] .zone text{font-size:23px}
+#hoverCard{position:absolute;z-index:2;max-height:94%;overflow:auto;width:min(300px,94%);padding:12px 14px;border:1px solid #b9c9be;border-left:4px solid var(--accent);border-radius:8px;background:white;box-shadow:0 5px 20px #254d3426;overflow-wrap:anywhere;opacity:0;transform:scale(.96);transition:opacity .17s,transform .17s;pointer-events:none}
+#hoverCard.shown{opacity:1;transform:scale(1);pointer-events:auto}#hoverCard h3{font-size:17px;margin:3px 0}#hoverCard p{font-size:14px;margin:6px 0}
+.near-legend{padding-bottom:12px}@media(prefers-reduced-motion:reduce){#hoverCard{transition:none}}

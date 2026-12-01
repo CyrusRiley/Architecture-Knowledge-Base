@@ -20,7 +20,7 @@ const check=(ok,msg)=>{if(!ok)throw Error(msg)};
 const click=(sel)=>{const e=document.querySelector(sel);check(e,sel);e.click()};
 const findNode=(id)=>click('.tree [data-node="'+id+'"]');
 const query=(v)=>{search.value=v;search.dispatchEvent(new Event("input"))};
-try{
+(async()=>{try{
   check(document.querySelectorAll(".tree").length===3,"tree count");
   click('.wire');check(detail.querySelector(".source[open]"),"source location");
   query("ENVI-met");check(document.querySelector(".tree").innerText.includes("无匹配"),"filter");
@@ -29,72 +29,61 @@ try{
   click(".wire");check(detail.innerText.includes("地中海")&&detail.querySelector('a[href*="sciencedirect.com"]'),"excerpt and reference");
   if(FULL){
     nearView.click();
-    check(focusName.textContent==="ENVI-met" && radius.value==="2","shared focus and default radius");
-    const svgClick=el=>{check(el,"SVG item missing");el.dispatchEvent(new MouseEvent("click",{bubbles:true}))};
-    const edgeFor=(a,b)=>relations.find(r=>r.start===a&&r.end===b);
-    const drawnEdge=id=>document.querySelector('[data-near-edge="'+CSS.escape(id)+'"]');
-    svgClick(drawnEdge(edgeFor(method,"S4").id));
-    check(detail.innerText.includes("5.1")&&detail.innerText.includes("形态.md")&&detail.querySelector('a[href*="sciencedirect"]'),"graph edge evidence");
-    const choose=id=>click('#nearResults [data-node="'+id+'"]');
-    const change=(id,v)=>{const el=document.getElementById(id);el.value=v;el.dispatchEvent(new Event("change"))};
-    const drawn=()=>[...document.querySelectorAll("[data-inspect]")];
-    function expandAll(){
-      for(let i=0;i<nodes.length;i++){
-        const toggle=document.querySelector("[data-expand]");
-        if(!toggle)return;
-        svgClick(toggle);
+    const fire=(el,type)=>{check(el,type+" missing target");el.dispatchEvent(new MouseEvent(type,{bubbles:true}))};
+    const change=(id,value,event="change")=>{$(id).value=value;$(id).dispatchEvent(new Event(event))};
+    const select=id=>document.querySelector('[data-inspect="'+CSS.escape(id)+'"]');
+    const focus=id=>{query(id);click('#nearResults [data-node="'+id+'"]')};
+    const drawn=()=>[...world.querySelectorAll("[data-inspect]")];
+    const model=()=>computeNeighborhood(current);
+    const audit=()=>{
+      check(scene.bands.length===3&&scene.bands.every((b,i)=>b.tree===i&&(!i||scene.bands[i-1].bottom<b.top)),"fixed domain order");
+      const items=drawn(),ids=new Set(items.map(el=>el.dataset.inspect));
+      check(ids.size===items.length,"unique nodes");
+      const coords=new Set();
+      for(const id of ids){
+        const p=scene.points.get(id),b=scene.bands[domain(id)];
+        check(p.y-H/2>=b.top&&p.y+H/2<=b.bottom,"inside assigned band");
+        const key=[p.x,p.y].join();check(!coords.has(key),"overlap");coords.add(key);
       }
-      throw Error("branch expansion did not finish");
-    }
-    // Independent distance oracle over the persisted endpoints.
-    function audit(root,steps){
-      const paths=links.filter(l=>l.parent).map(l=>[l.parent,l.child]).concat(
-        relations.filter(r=>(!kind.value||r.kind===kind.value)&&(!$("status").value||r.state===$("status").value)).map(r=>[r.start,r.end]));
-      const dist=new Map([[root,0]]);
-      for(let depth=1;depth<=steps;depth++){
-        const last=new Set([...dist].filter(([,d])=>d===depth-1).map(([k])=>k));
-        for(const [a,b] of paths){
-          if(last.has(a)&&!dist.has(b))dist.set(b,depth);
-          if(last.has(b)&&!dist.has(a))dist.set(a,depth);
-        }
+      for(const l of links)if(ids.has(l.parent)&&ids.has(l.child)){
+        check(scene.points.get(l.parent).x<scene.points.get(l.child).x,"ordered classification "+l.id);
       }
-      expandAll();
-      const items=drawn();
-      check(items.length===dist.size && new Set(items.map(e=>e.dataset.inspect)).size===dist.size,"reachable set and uniqueness");
-      check(items.every(e=>dist.get(e.dataset.inspect)===Number(e.dataset.distance)),"shortest distances");
-      const positions=new Map(items.map(el=>[el.dataset.inspect,el.transform.baseVal.getItem(0).matrix]));
-      for(const l of links){
-        if(positions.has(l.parent)&&positions.has(l.child))
-          check(positions.get(l.parent).e<positions.get(l.child).e,"parent on left: "+l.id);
-      }
-      check(positions.get(root).e===0&&positions.get(root).f===0,"focus centered");
-      check(new Set([...positions.values()].map(m=>[m.e,m.f].join())).size===items.length,"separate node positions");
-      return dist.size;
-    }
-    query("建筑群之间");choose("S4.4");change("radius","1");
-    const first=audit("S4.4",1);change("radius","2");const second=audit("S4.4",2);
-    check(second>first,"two-step growth");
-    const column=id=>document.querySelector('[data-inspect="'+id+'"]').transform.baseVal.getItem(0).matrix.e;
-    check(column("S4.1")===column("S4.4"),"siblings in same column");
-    svgClick(document.querySelector('[data-inspect="publicness"] text'));
-    check(current==="publicness"&&focusName.textContent==="空间公共性"&&detail.querySelector(".fact-entry")&&radius.value==="2","single click changes focus and shows claims");
-    previousFocus.click();check(current==="S4.4","back");
-    svgClick(drawnEdge(links.find(l=>l.parent==="S4"&&l.child==="S4.4").id));
-    check(detail.innerText.includes("上位分类")&&detail.innerText.includes("组团之间的组织"),"hierarchy inspection");
-    change("kind","用于观测");change("status","综合待核");
-    check(audit("S4.4",2)<second,"filtered traversal");
-    check([...document.querySelectorAll(".diagram-edge.knowledge")].every(el=>el.classList.contains("uncertain")&&el.textContent.includes("用于观测")),"filtered relations");
-    change("kind","");change("status","");change("radius","1");query("T07");choose("T07");
-    const folded=document.querySelector('[data-expand="T07"]'),before=drawn().length;
-    check(folded,"high-degree branch");const hidden=Number(folded.textContent.match(/\d+/)[0]);svgClick(folded);
-    check(drawn().length===before+hidden,"exact fold count");audit("T07",1);
-    query("H02");choose("H02");audit("H02",1);
-    query("T07");choose("T07");
-    const transform=world.getAttribute("transform");zoomIn.click();check(world.getAttribute("transform")!==transform,"zoom");
-    homeFocus.click();check(world.getAttribute("transform")===transform,"home camera");
-    treeView.click();check(!forest.hidden&&neighborhood.hidden&&current==="T07","return to tree");
-    $("library").click();check(dialog.open&&libraryList.querySelector(".source"),"source index");$("close").click();
-    document.documentElement.dataset.qaCounts=[first,second,hidden].join("/");
+    };
+    check(current===method&&depthInputs.map(k=>$(k).value).join()==="2,2,1","initial scope");
+    const evidence=relations.find(r=>r.start===method&&r.end==="S4");
+    fire(world.querySelector('[data-near-edge="'+evidence.id+'"]'),"click");
+    check(detail.innerText.includes("5.1")&&detail.querySelector('a[href*="sciencedirect"]'),"graph edge provenance");
+    focus("S4.4");audit();
+    fire(select("publicness").querySelector("text"),"click");
+    check(current==="S4.4"&&selectedNear==="publicness"&&detail.innerText.includes("空间公共性"),"inspect without recentering");
+    pinNear.click();check(pinned==="publicness","pin inspected neighbor");
+    fire(select("publicness"),"dblclick");check(current==="publicness","double click");
+    previousFocus.click();check(current==="S4.4"&&pinned==="publicness","back and pin persistence");
+    nextFocus.click();check(current==="publicness","forward");
+    for(const k of depthInputs)change(k,0);
+    check(drawn().length===1,"isolated focus");
+    change("up",1);check(select("E2")&&!select("q-shared"),"up only");
+    change("up",0);change("down",1);check(!select("E2")&&select("q-shared"),"down only");
+    change("down",0);change("hops",1);change("kind","用于观测");change("status","综合待核");
+    check(drawn().length===2&&world.querySelectorAll(".knowledge.uncertain").length===1,"filtered knowledge only");
+    defaultNear.click();focus("D02");audit();
+    check(model().total===157&&drawn().length===35,"default budget / scope");
+    change("budget",10,"input");const before=drawn().length;
+    const group=world.querySelector("[data-expand]"),key=group.dataset.expand;
+    fire(group,"click");check(drawn().length>before,"manual expansion exceeds budget");
+    fire([...world.querySelectorAll("[data-expand]")].find(g=>g.dataset.expand===key),"click");
+    check(drawn().length===before,"collapse restores budget");
+    fitGraph.click();const bounds=scene.bounds;
+    check(zoom*(bounds.right-bounds.left)<=canvas.clientWidth&&zoom*(bounds.bottom-bounds.top)<=canvas.clientHeight,"fit bounds");
+    homeFocus.click();const center=scene.points.get(current);
+    check(Math.abs(center.x*zoom+panX)<1&&Math.abs(center.y*zoom+panY)<1,"focus centered");
+    click('[data-preset="分类学习"]');check(!world.querySelector(".knowledge"),"classification only");
+    focus("H02");audit();click('[data-preset="交叉探索"]');check(depthInputs.map(k=>$(k).value).join()==="1,1,2","cross preset");
+    const item=select("H02");fire(item,"pointerover");
+    await new Promise(resolve=>setTimeout(resolve,1070));
+    check(hoverCard.classList.contains("shown")&&hoverCard.innerText.includes("人工智能与基础模型"),"delayed hover card");
+    fire(item,"click");fire(canvas,"click");check(!selectedNear&&!hoverCard.classList.contains("shown"),"blank clears selection and hover");
+    treeView.click();$("library").click();check(dialog.open&&libraryList.querySelector(".source"),"source index");$("close").click();
     reset.click();click('.tree [data-fold="A"]');check(document.querySelector('.tree [data-node="A1"]'),"expand");
     click('.tree [data-fold="A"]');check(!document.querySelector('.tree [data-node="A1"]'),"collapse");
     query("建筑群之间");findNode("S4.4");pin.click();
@@ -105,7 +94,7 @@ try{
     click(".wire");check(detail.innerText.includes("综合待核")&&detail.innerText.includes("形态.md"),"candidate provenance");
   }
   document.body.innerHTML='<output>ATLAS_QA_PASS</output>';
-}catch(e){document.body.textContent='ATLAS_QA_FAIL '+e.message}
+}catch(e){document.body.textContent='ATLAS_QA_FAIL '+e.message}})()
 """.replace("FULL","true" if full else "false")
     with tempfile.TemporaryDirectory() as tmp:
         tmp=Path(tmp)
@@ -119,13 +108,11 @@ try{
             Path(os.environ.get("ProgramFiles",""))/"Google/Chrome/Application/chrome.exe"] if p.is_file()),None) or shutil.which("chromium")
         if not executable:
             raise RuntimeError("设置 ATLAS_BROWSER 指向 Chromium 浏览器")
-        proc=subprocess.run([executable,"--headless","--disable-gpu","--no-first-run","--disable-extensions","--disable-background-networking","--user-data-dir="+str(tmp/"profile"),"--dump-dom",test.as_uri()],capture_output=True,timeout=55)
+        proc=subprocess.run([executable,"--headless","--disable-gpu","--no-first-run","--disable-extensions","--disable-background-networking","--user-data-dir="+str(tmp/"profile"),"--virtual-time-budget=2500","--dump-dom",test.as_uri()],capture_output=True,timeout=55)
         output=proc.stdout.decode("utf8",errors="replace")
         if "<output>ATLAS_QA_PASS</output>" not in output:
             raise RuntimeError((output[-600:] or proc.stderr.decode(errors="replace")[-800:]))
         print("Browser PASS:", "full" if full else "sample")
-        if full:
-            print("S4.4 nodes at 1/2 steps; T07 folded neighbors:",re.search(r'data-qa-counts="([0-9/]+)"',output)[1])
 
 
 def sample():

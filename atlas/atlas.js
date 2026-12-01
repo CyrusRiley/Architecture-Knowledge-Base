@@ -22,7 +22,7 @@ function ancestors(ids){
 const cross=r=>[...homes.get(r.start)].some(t=>!homes.get(r.end).has(t));
 const initial=N.has("S4")?"S4":nodes[0].id;
 let current=initial, pinned=null, edge=null, more=false;
-let isNear=false, hierarchy=null;
+let isNear=false, hierarchy=null, selectedNear=null;
 let opened=new Set(), closed=new Set();
 function options(id,values,title){$(id).innerHTML='<option value="">'+title+'</option>'+[...new Set(values)].sort().map(v=>'<option>'+esc(v)+'</option>').join("")}
 options("kind",relations.map(r=>r.kind),"全部类型");options("status",relations.map(r=>r.state),"全部状态");
@@ -33,7 +33,7 @@ const other=(r,id)=>r.start===id?r.end:r.start;
 function showNode(id,remember=true){
   if(isNear && id!==current)changeFocus(current,remember);
   hierarchy=null;
-  current=id;edge=null;more=false;closed.clear();$("search").value="";
+  selectedNear=null;current=id;edge=null;more=false;closed.clear();$("search").value="";
   for(const p of ancestors([id]))if(p!==id)opened.add(p);
   for(const r of relations.filter(r=>touches(r,id)&&active(r))){
     const target=other(r,id);
@@ -138,7 +138,7 @@ function render(){
   renderDetail();
 }
 function renderDetail(){
-  const id=current, n=N.get(id);
+  const id=(isNear && selectedNear)||current, n=N.get(id);
   const direct=relations.filter(r=>touches(r,id)&&active(r));
   if(hierarchy){
     $("detail").innerHTML='<small>分类层级 · '+esc(hierarchy.tree)+'</small><h2>'+esc(N.get(hierarchy.parent).name)+' › '+esc(N.get(hierarchy.child).name)+'</h2><p>上位分类 · '+esc(N.get(hierarchy.parent).name)+'</p><p>下位条目 · '+esc(N.get(hierarchy.child).name)+'</p>';return;
