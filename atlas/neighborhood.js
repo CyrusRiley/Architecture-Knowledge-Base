@@ -55,7 +55,14 @@ function computeNeighborhood(root){
     }
   }
   // A cheaper route to an owner always precedes its descendants in this order.
-  const ordered=[...candidates.values()].sort((a,b)=>a.cost-b.cost);
+  // Within each distance, give each discovery branch a turn before taking
+  // its next sibling. A long catalogue list cannot exhaust the entire budget.
+  const siblingOrder=new Map(),counts=new Map();
+  for(const p of candidates.values()){
+    const key=JSON.stringify([p.cost,p.owner,p.role]),n=counts.get(key)||0;
+    siblingOrder.set(p.id,n);counts.set(key,n+1);
+  }
+  const ordered=[...candidates.values()].sort((a,b)=>a.cost-b.cost||siblingOrder.get(a.id)-siblingOrder.get(b.id));
   const visible=new Set(ordered.slice(0,Number($("budget").value)).map(p=>p.id));
   const groups=new Map();
   for(const p of ordered){
@@ -291,35 +298,51 @@ function edgeGeometry(e,layout,lane){
   const reach=Math.min(170,Math.max(34,length*.44));
   const direct=[[a,offsetPoint(a,reach),offsetPoint(b,reach),b]];
   const obstacles=[...layout.points.values()].filter(p=>p!==from&&p!==to);
-  function crossings(route){
-    const hits=new Set();
+  // Charge for travelling alongside a previously drawn knowledge edge.
+  // A crossing at a different angle occupies a different direction bucket.
+  const traffic=layout.traffic??=new Map();
+  function evaluate(route){
+    const hits=new Set(),cells=new Set();
+    let distance=0,overlap=0;
     for(const [p,c,d,q] of route){
-      const steps=Math.max(6,Math.ceil(Math.hypot(q.x-p.x,q.y-p.y)/20));
-      for(let i=1;i<steps;i++){
+      const extent=Math.hypot(c.x-p.x,c.y-p.y)+Math.hypot(d.x-c.x,d.y-c.y)+Math.hypot(q.x-d.x,q.y-d.y);
+      if(!extent)continue;
+      const left=Math.min(p.x,c.x,d.x,q.x)-W/2-4,right=Math.max(p.x,c.x,d.x,q.x)+W/2+4;
+      const top=Math.min(p.y,c.y,d.y,q.y)-H/2-4,bottom=Math.max(p.y,c.y,d.y,q.y)+H/2+4;
+      const nearby=obstacles.filter(o=>o.x>=left&&o.x<=right&&o.y>=top&&o.y<=bottom);
+      const steps=Math.max(4,Math.ceil(extent/10));
+      let px=p.x,py=p.y;
+      for(let i=1;i<=steps;i++){
         const t=i/steps,u=1-t;
         const x=u**3*p.x+3*u*u*t*c.x+3*u*t*t*d.x+t**3*q.x;
         const y=u**3*p.y+3*u*u*t*c.y+3*u*t*t*d.y+t**3*q.y;
-        for(const o of obstacles)if(Math.abs(o.x-x)<W/2+4&&Math.abs(o.y-y)<H/2+4)hits.add(o.id);
+        for(const o of nearby)if(Math.abs(o.x-x)<W/2+4&&Math.abs(o.y-y)<H/2+4)hits.add(o.id);
+        if(e.relation){
+          const angle=(Math.round(Math.atan2(y-py,x-px)*4/Math.PI)+8)%4;
+          const cell=[Math.round(x/12),Math.round(y/12),angle].join();
+          if(!cells.has(cell)){cells.add(cell);overlap+=traffic.get(cell)||0}
+        }
+        distance+=Math.hypot(x-px,y-py);px=x;py=y;
       }
     }
-    return hits.size;
+    return {route,hits:hits.size,overlap,cells,score:distance+overlap*28};
   }
-  let best=direct,hits=crossings(direct);
-  if(hits||from.tree!==to.tree){
+  let best=evaluate(direct);
+  if(best.hits||best.overlap||from.tree!==to.tree){
     const band=layout.bands[from.tree],gap=12+lane%5*5;
     const outward=offsetPoint(a,24),inward=offsetPoint(b,24);
-    for(const y of (from.tree<=to.tree?[band.bottom+gap,band.top-gap]:[band.top-gap,band.bottom+gap])){
-      const exitX=a.dx?outward.x:from.x+(to.x>=from.x?1:-1)*(W/2+gap);
-      const entryX=b.dx?inward.x:to.x+(from.x>=to.x?1:-1)*(W/2+gap);
+    const lanes=from.tree<=to.tree?[band.bottom+gap,band.top-gap]:[band.top-gap,band.bottom+gap];
+    for(const y of lanes)for(const side of (a.dy||b.dy?[1,-1]:[1])){
+      const exitX=a.dx?outward.x:from.x+side*(to.x>=from.x?1:-1)*(W/2+gap);
+      const entryX=b.dx?inward.x:to.x+side*(from.x>=to.x?1:-1)*(W/2+gap);
       const route=roundedRoute([a,outward,{x:exitX,y:outward.y},{x:exitX,y},{x:entryX,y},{x:entryX,y:inward.y},inward,b]);
-      const score=crossings(route);
-      if(score<hits||(score===hits&&from.tree!==to.tree&&Math.abs(a.x-b.x)>COL/2)){
-        best=route;hits=score;if(!hits)break;
-      }
+      const alternative=evaluate(route);
+      if(alternative.hits<best.hits||alternative.hits===best.hits&&alternative.score<best.score)best=alternative;
     }
   }
-  const label=best[Math.floor(best.length/2)];
-  return {d:curvePath(best),x:(label[0].x+label[3].x)/2,y:(label[0].y+label[3].y)/2};
+  for(const cell of best.cells)traffic.set(cell,(traffic.get(cell)||0)+1);
+  const label=best.route[Math.floor(best.route.length/2)];
+  return {d:curvePath(best.route),x:(label[0].x+label[3].x)/2,y:(label[0].y+label[3].y)/2};
 }
 function svgEdge(e,i,layout){
   const g=edgeGeometry(e,layout,i),r=e.relation;
