@@ -62,11 +62,20 @@ try{
       const items=drawn();
       check(items.length===dist.size && new Set(items.map(e=>e.dataset.inspect)).size===dist.size,"reachable set and uniqueness");
       check(items.every(e=>dist.get(e.dataset.inspect)===Number(e.dataset.distance)),"shortest distances");
+      const positions=new Map(items.map(el=>[el.dataset.inspect,el.transform.baseVal.getItem(0).matrix]));
+      for(const l of links){
+        if(positions.has(l.parent)&&positions.has(l.child))
+          check(positions.get(l.parent).e<positions.get(l.child).e,"parent on left: "+l.id);
+      }
+      check(positions.get(root).e===0&&positions.get(root).f===0,"focus centered");
+      check(new Set([...positions.values()].map(m=>[m.e,m.f].join())).size===items.length,"separate node positions");
       return dist.size;
     }
     query("建筑群之间");choose("S4.4");change("radius","1");
     const first=audit("S4.4",1);change("radius","2");const second=audit("S4.4",2);
     check(second>first,"two-step growth");
+    const column=id=>document.querySelector('[data-inspect="'+id+'"]').transform.baseVal.getItem(0).matrix.e;
+    check(column("S4.1")===column("S4.4"),"siblings in same column");
     svgClick(document.querySelector('[data-inspect="publicness"] text'));
     check(current==="publicness"&&focusName.textContent==="空间公共性"&&detail.querySelector(".fact-entry")&&radius.value==="2","single click changes focus and shows claims");
     previousFocus.click();check(current==="S4.4","back");
@@ -79,6 +88,8 @@ try{
     const folded=document.querySelector('[data-expand="T07"]'),before=drawn().length;
     check(folded,"high-degree branch");const hidden=Number(folded.textContent.match(/\d+/)[0]);svgClick(folded);
     check(drawn().length===before+hidden,"exact fold count");audit("T07",1);
+    query("H02");choose("H02");audit("H02",1);
+    query("T07");choose("T07");
     const transform=world.getAttribute("transform");zoomIn.click();check(world.getAttribute("transform")!==transform,"zoom");
     homeFocus.click();check(world.getAttribute("transform")===transform,"home camera");
     treeView.click();check(!forest.hidden&&neighborhood.hidden&&current==="T07","return to tree");

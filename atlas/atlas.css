@@ -26,3 +26,5 @@
 .near-legend{padding-bottom:0;font-size:14px}.near-legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#365b8d;margin-right:5px}.near-legend span:nth-child(2)::before{background:#246656}.near-legend span:nth-child(3)::before{background:#8a582d}
 #nearStatus{padding:0 16px 4px}.fact-entry{margin:8px 0}.fact-entry summary{color:#315849}
 @media(max-width:700px){.near-tools>div{width:100%}.near-tools{gap:6px}.near-tools button{padding:5px 7px}}
+#canvas .band-label{text-anchor:start;font-size:14px;font-weight:600;letter-spacing:.08em}
+.diagram-edge.secondary:not(:hover):not(:focus) .stroke{opacity:.42}.diagram-edge.secondary:not(:hover):not(:focus) text{opacity:0;pointer-events:none}

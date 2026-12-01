@@ -40,35 +40,86 @@ function computeNeighborhood(root,radius){
   return {distance,branches,excluded,beyond};
 }
 
-// Place each shortest-path subtree in its own vertical band on either side.
+// Shortest distance controls membership. Catalogue ancestry controls the columns.
 function branchLayout(model){
-  const points=new Map([[current,{id:current,x:0,y:0}]]), badges=[];
-  function childrenOf(id){
+  const visible=new Set(), folded=new Map();
+  function collect(id){
+    visible.add(id);
     const all=model.branches.get(id)||[];
-    const count=expandedBranches.has(id)?all.length:Math.min(all.length,shownLimit(id));
-    const items=all.slice(0,count).map(child=>({id:child,kids:childrenOf(child)}));
-    if(count<all.length)items.push({parent:id,count:all.length-count,kids:[]});
-    return items;
+    const limit=expandedBranches.has(id)?all.length:shownLimit(id);
+    // Reserve an entry for each available direction in crowded branches.
+    const firstByRole=new Map();
+    for(const next of all){
+      const role=(parents.get(id)||[]).includes(next)?"parent":
+        (parents.get(next)||[]).includes(id)?"child":"relation";
+      if(!firstByRole.has(role))firstByRole.set(role,next);
+    }
+    const ordered=[...new Set([...firstByRole.values(),...all])];
+    for(const next of ordered.slice(0,limit))collect(next);
+    if(all.length>limit)folded.set(id,all.length-limit);
   }
-  function measure(item){
-    item.height=Math.max(1,item.kids.reduce((sum,k)=>sum+measure(k),0));
-    return item.height;
+  collect(current);
+
+  const depth=new Map();
+  function rank(id){
+    if(!depth.has(id)){
+      const upstream=(parents.get(id)||[]).filter(p=>visible.has(p));
+      depth.set(id,upstream.length?1+Math.max(...upstream.map(rank)):0);
+    }
+    return depth.get(id);
   }
-  function place(items,side,depth,top){
-    for(const item of items){
-      const x=side*depth*295,y=(top+item.height/2)*78;
-      if(item.id)points.set(item.id,{id:item.id,x,y});else badges.push({...item,x,y});
-      place(item.kids,side,depth+1,top);top+=item.height;
+  const home=id=>[...homes.get(id)][0];
+  const groups=new Map(), assigned=new Set();
+  // Align each connected classification fragment on its closest visible entry.
+  // Knowledge arrows connect fragments without imposing an ancestry constraint.
+  for(const seed of model.distance.keys()){
+    if(!visible.has(seed)||assigned.has(seed))continue;
+    const tree=home(seed);
+    if(!groups.has(tree))groups.set(tree,new Map());
+    const columns=groups.get(tree), queue=[seed];
+    assigned.add(seed);
+    for(let i=0;i<queue.length;i++){
+      const id=queue[i], col=rank(id)-rank(seed);
+      if(!columns.has(col))columns.set(col,[]);
+      const items=columns.get(col);
+      items.push({id});
+      if(folded.has(id))items.push({parent:id,count:folded.get(id)});
+      for(const e of adjacency.get(id)){
+        if(!e.link)continue;
+        const next=e.a===id?e.b:e.a;
+        if(visible.has(next)&&!assigned.has(next)&&home(next)===tree){
+          assigned.add(next);queue.push(next);
+        }
+      }
     }
   }
-  const first=childrenOf(current);
-  const fullOrder=[...new Set(adjacency.get(current).map(e=>e.a===current?e.b:e.a))];
-  for(const side of [-1,1]){
-    const group=first.filter(item=>(item.id?fullOrder.indexOf(item.id):fullOrder.length)%2===(side===1?0:1));
-    const total=group.reduce((sum,k)=>sum+measure(k),0);
-    place(group,side,1,-total/2);
+
+  const points=new Map(), badges=[], bands=[];
+  let left=0,right=0;
+  for(const [tree,columns] of groups){
+    const pitch=72;
+    const height=Math.max(...[...columns.values()].map(items=>items.length))*pitch;
+    const minX=Math.min(...columns.keys())*290,maxX=Math.max(...columns.keys())*290;
+    // Neighboring domains occupy separate blocks, each with its own parent/child columns.
+    const shift=bands.length===0?0:right<=-left?right+340-minX:left-340-maxX;
+    for(const [col,items] of columns){
+      const focus=items.findIndex(p=>p.id===current);
+      if(focus>=0){
+        const cut=(focus-Math.floor((items.length-1)/2)+items.length)%items.length;
+        items.push(...items.splice(0,cut));
+      }
+      items.forEach((p,i)=>{
+        p.x=shift+col*290;p.y=(i-(items.length-1)/2)*pitch;
+        if(p.id)points.set(p.id,p);else badges.push(p);
+      });
+    }
+    bands.push({tree,x:shift+minX-84,y:-height/2-4});
+    left=Math.min(left,shift+minX);right=Math.max(right,shift+maxX);
   }
-  return {points,badges};
+  const anchor=points.get(current);
+  const dx=anchor.x,dy=anchor.y;
+  for(const p of [...points.values(),...badges,...bands]){p.x-=dx;p.y-=dy}
+  return {points,badges,bands};
 }
 function edgeGeometry(a,b){
   if(a.x===b.x){
@@ -82,7 +133,7 @@ function svgEdge(e,points){
   const g=edgeGeometry(points.get(e.a),points.get(e.b)), r=e.relation;
   const caption=r?r.kind:"分类层级", full=N.get(e.a).name+" → "+N.get(e.b).name+" · "+caption+(r?" · "+r.state:"");
   const pending=r&&["综合待核","待复核","失去来源"].includes(r.state);
-  return '<g role="button" tabindex="0" data-near-edge="'+esc(e.id)+'" aria-label="'+esc(full)+'" class="diagram-edge '+(r?"knowledge":"level")+(pending?" uncertain":"")+'"><title>'+esc(full)+'</title><path class="edge-hit" d="'+g.d+'"/><path class="stroke" d="'+g.d+'" '+(r?'marker-end="url(#arrow)"':'')+'/>'+(r?'<text x="'+g.x+'" y="'+(g.y-5)+'">'+esc(caption)+'</text>':'')+'</g>';
+  return '<g role="button" tabindex="0" data-near-edge="'+esc(e.id)+'" aria-label="'+esc(full)+'" class="diagram-edge '+(r?"knowledge":"level")+(pending?" uncertain":"")+(r && e.a!==current && e.b!==current?" secondary":"")+'"><title>'+esc(full)+'</title><path class="edge-hit" d="'+g.d+'"/><path class="stroke" d="'+g.d+'" '+(r?'marker-end="url(#arrow)"':'')+'/>'+(r?'<text x="'+g.x+'" y="'+(g.y-5)+'">'+esc(caption)+'</text>':'')+'</g>';
 }
 function svgNode(p,distance){
   const n=N.get(p.id),color=colors[trees.indexOf([...homes.get(p.id)][0])];
@@ -99,13 +150,14 @@ function drawNeighborhood(){
     results.innerHTML='<small>全库搜索 · '+matches.length+' 项</small> '+matches.map(n=>btn("data-node",n.id,n.name)).join("");
   }
   const model=computeNeighborhood(current,Number($("radius").value));
-  const {points,badges}=branchLayout(model);
+  const {points,badges,bands}=branchLayout(model);
   const edges=nearEdges.filter(e=>points.has(e.a)&&points.has(e.b)&&(!e.relation||active(e.relation)));
   const extra=badges.map(b=>{
     const path=edgeGeometry(points.get(b.parent),b);
     return '<path class="more-path" d="'+path.d+'"/><g class="more-nodes" role="button" tabindex="0" data-expand="'+esc(b.parent)+'" transform="translate('+b.x+' '+b.y+')"><rect x="-84" y="-16" width="168" height="32" rx="16"/><text y="5">还有 '+b.count+' 项 ＋</text></g>';
   });
-  $("world").innerHTML=edges.map(e=>svgEdge(e,points)).join("")+extra.join("")+[...points.values()].map(p=>svgNode(p,model.distance.get(p.id))).join("");
+  const labels=bands.map(b=>'<text class="band-label" x="'+b.x+'" y="'+b.y+'" fill="'+colors[trees.indexOf(b.tree)][0]+'">'+esc(titles[trees.indexOf(b.tree)])+'</text>');
+  $("world").innerHTML=labels.join("")+edges.map(e=>svgEdge(e,points)).join("")+extra.join("")+[...points.values()].map(p=>svgNode(p,model.distance.get(p.id))).join("");
   $("focusName").textContent=N.get(current).name;
   $("previousFocus").disabled=!focusHistory.length;
   $("nearStatus").textContent=(model.distance.size===1?"当前条件下没有更多近邻。 ":"")+"已显示 "+points.size+" 个节点 · 分支暂折叠 "+(model.distance.size-points.size)+" 个节点 · 步数边界外紧邻 "+model.beyond.size+" 个节点 · 邻域内筛除 "+model.excluded.size+" 条关联";

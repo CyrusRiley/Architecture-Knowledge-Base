@@ -11,7 +11,7 @@
 <label>邻域步数 <select id="radius"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
 <button id="previousFocus">上一焦点</button><button id="zoomOut" aria-label="缩小画布">−</button><output id="scale"></output><button id="zoomIn" aria-label="放大画布">＋</button><button id="homeFocus">回到焦点</button></div>
 <svg id="canvas" aria-label="可拖动的邻域图" role="group"><defs><marker id="arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8" fill="#347363"/></marker></defs><g id="world"></g></svg>
-<div class="near-legend"><span>理论</span><span>技术</span><span>空间形态</span><small>细线为分类层级，箭头为知识关系，虚线箭头为待核或失去来源。</small></div><p id="nearStatus" class="note" aria-live="polite"></p>
+<div class="near-legend"><span>理论</span><span>技术</span><span>空间形态</span><small>每组从左到右读：上位分类 → 同层条目 → 下位条目。细线连接上下级；带箭头的线表示知识关系，虚线箭头表示待核或失去来源。</small></div><p id="nearStatus" class="note" aria-live="polite"></p>
 </section>
 <section class="panel"><div class="bar"><div><span class="kicker">关联视图</span><h2 id="graphTitle"></h2></div><button id="pin"></button></div><div id="map"></div><div id="comparison"></div></section>
 <section class="panel" id="detail"></section></main>
